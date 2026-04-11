@@ -202,6 +202,9 @@ class GameState:
         if self.exchanged_this_turn:
             return {"error": "Already exchanged this turn"}
 
+        if give_color == take_color:
+            return {"error": "Must exchange for a different color"}
+
         player = self.current_player
 
         if not player.hand.spend_favors(2):
@@ -314,6 +317,10 @@ class GameState:
                                             TurnPhase.EXCHANGE, TurnPhase.DEDICATE])
         if err:
             return err
+
+        # Enforce 12-card limit — must dedicate before placing
+        if must_dedicate(self.current_player.hand):
+            return {"error": "Must make a dedication first (holding >12 cards)"}
 
         if self.turn_phase == TurnPhase.FINAL_ACTIONS:
             return {"error": "No tile placement in final round"}
@@ -437,37 +444,34 @@ class GameState:
 
     def _check_platform_bonus(self, placed: PlacedTile, active_player: Player) -> int:
         """
-        If a platform tile is placed and matches at least one edge,
-        the player earns favor tokens.
+        For each matching edge, if ANY of the matching tiles (placed or adjacent)
+        have a platform, the active player receives 1 favor token per platform
+        on the matching tiles.
         """
-        if not placed.tile_def.platform:
-            return 0
+        favor = 0
 
-        # Count how many adjacent tiles exist (matching edges)
-        matches = 0
         for side in Side:
             adj_pos = get_adjacent_position(placed.row, placed.col, side)
-            if adj_pos in self.board:
-                adj_tile = self.board[adj_pos]
-                our_color = placed.color_at(side)
-                their_color = adj_tile.color_at(OPPOSITE[side])
-                if our_color == their_color:
-                    matches += 1
+            if adj_pos not in self.board:
+                continue
 
-        if matches > 0:
-            # Check if adjacent to another platform tile
-            adjacent_platform = False
-            for side in Side:
-                adj_pos = get_adjacent_position(placed.row, placed.col, side)
-                if adj_pos in self.board and self.board[adj_pos].tile_def.platform:
-                    adjacent_platform = True
-                    break
+            adj_tile = self.board[adj_pos]
+            our_color = placed.color_at(side)
+            their_color = adj_tile.color_at(OPPOSITE[side])
 
-            favor = 2 if adjacent_platform else 1
+            if our_color != their_color:
+                continue
+
+            # Colors match — count platforms on both tiles involved in this match
+            if placed.tile_def.platform:
+                favor += 1
+            if adj_tile.tile_def.platform:
+                favor += 1
+
+        if favor > 0:
             active_player.hand.add_favor(favor)
-            return favor
 
-        return 0
+        return favor
 
     def _turn_order(self) -> list[Player]:
         """Get players in turn order starting from current player."""

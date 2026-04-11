@@ -10,6 +10,7 @@
     let myId = null;
     let gameState = null;
     let coachDismissed = false;
+    window._dismissCoach = () => { coachDismissed = true; document.getElementById('coach-bar').classList.remove('visible'); };
     let tutorialShownOnFirstGame = false;
 
     // ===== URL Parameter Auto-Start =====
@@ -370,6 +371,13 @@
         if (coachDismissed) return;
 
         const bar = document.getElementById('coach-bar');
+
+        // In Easy mode, use smart context-aware coaching
+        if (selectedDifficulty === 'easy' || (autoDifficulty === 'easy')) {
+            updateSmartCoach(bar, turnPhase, isMyTurn);
+            return;
+        }
+
         let key;
 
         if (!isMyTurn) {
@@ -389,9 +397,209 @@
         bar.innerHTML = `
             <span class="coach-icon">${tip.icon}</span>
             <span class="coach-text">${tip.text}</span>
-            <button class="coach-dismiss" onclick="document.getElementById('coach-bar').classList.remove('visible')">hide tips</button>
+            <button class="coach-dismiss" onclick="window._dismissCoach()">hide tips</button>
         `;
         bar.classList.add('visible');
+    }
+
+    // ===== Smart Coach for Easy Mode =====
+    // Gives specific, actionable advice about what's in your hand and what to do
+    let lastSmartCoach = '';
+
+    function updateSmartCoach(bar, turnPhase, isMyTurn) {
+        if (!gameState) return;
+        const gs = gameState;
+        const myPlayer = gs.players.find(p => p.id === myId);
+        if (!myPlayer) return;
+
+        const cards = myPlayer.hand.cards || {};
+        const favors = myPlayer.hand.favor_tokens || 0;
+        const totalCards = Object.values(cards).reduce((a, b) => a + b, 0);
+        const uniqueColors = Object.entries(cards).filter(([_, c]) => c > 0).length;
+        const pairColors = Object.entries(cards).filter(([_, c]) => c >= 2);
+        const quadColors = Object.entries(cards).filter(([_, c]) => c >= 4);
+        const dedications = gs.dedications || {};
+
+        let icon, text;
+
+        if (!isMyTurn) {
+            icon = '👀';
+            text = '<strong>AI is thinking...</strong> While you wait, look at your cards at the bottom. ' +
+                'You\'re collecting colored lantern cards. Your goal: trade sets of cards for <strong>VP points</strong> (top right stacks).';
+            const smartKey = 'wait';
+            if (smartKey === lastSmartCoach) return;
+            lastSmartCoach = smartKey;
+        } else if (turnPhase === 'exchange') {
+            if (turnCount <= 1) {
+                icon = '👋';
+                text = '<strong>Your first turn!</strong> Look at the bottom of the screen — those are your <strong>lantern cards</strong> (colored rectangles). ' +
+                    'You don\'t need to exchange anything yet. Click <strong>"Skip Exchange →"</strong> to continue.';
+            } else if (favors >= 2) {
+                // Check if exchanging would complete a set
+                const advice = _getExchangeAdvice(cards, uniqueColors, pairColors, quadColors, favors);
+                icon = '🔄';
+                text = advice;
+            } else {
+                icon = '➡️';
+                text = '<strong>Exchange Phase</strong> — You need 2 favor tokens (♦) to swap a card, but you only have ' +
+                    favors + '. Click <strong>"Skip Exchange →"</strong>.';
+            }
+            const smartKey = 'exch-' + favors + '-' + uniqueColors + '-' + turnCount;
+            if (smartKey === lastSmartCoach) return;
+            lastSmartCoach = smartKey;
+        } else if (turnPhase === 'dedicate') {
+            if (turnCount <= 1) {
+                icon = '➡️';
+                text = '<strong>Dedicate Phase</strong> — This is where you\'d trade cards for VP... but you don\'t have enough cards yet! ' +
+                    'Click <strong>"Skip Dedicate →"</strong>.';
+            } else {
+                const advice = _getDedicateAdvice(cards, uniqueColors, pairColors, quadColors, totalCards, dedications);
+                icon = advice.icon;
+                text = advice.text;
+            }
+            const smartKey = 'ded-' + totalCards + '-' + uniqueColors + '-' + pairColors.length + '-' + (quadColors.length > 0);
+            if (smartKey === lastSmartCoach) return;
+            lastSmartCoach = smartKey;
+        } else if (turnPhase === 'place_tile') {
+            const tiles = myPlayer.tiles || [];
+            icon = '🎯';
+            if (turnCount <= 1) {
+                text = '<strong>Place a tile!</strong> Look at your tiles at the bottom (they have 4 colored sides). ' +
+                    '<strong>Click a tile</strong> to select it, <strong>click it again to rotate</strong> it, ' +
+                    'then <strong>click a glowing dashed square</strong> on the board. When you place a tile, ' +
+                    '<em>everyone</em> gets a card matching the color facing them!';
+            } else {
+                text = _getPlacementAdvice(cards, tiles, gs);
+            }
+            const smartKey = 'place-' + turnCount + '-' + (tiles.length > 0 ? tiles[0].id : '');
+            if (smartKey === lastSmartCoach) return;
+            lastSmartCoach = smartKey;
+        } else if (turnPhase === 'final') {
+            const advice = _getDedicateAdvice(cards, uniqueColors, pairColors, quadColors, totalCards, dedications);
+            icon = '🏁';
+            text = '<strong>Last chance!</strong> ' + advice.text + ' After this, the game ends and VP are counted.';
+            const smartKey = 'final-' + totalCards;
+            if (smartKey === lastSmartCoach) return;
+            lastSmartCoach = smartKey;
+        } else {
+            return;
+        }
+
+        bar.innerHTML = `
+            <span class="coach-icon">${icon}</span>
+            <span class="coach-text">${text}</span>
+            <button class="coach-dismiss" onclick="window._dismissCoach()">hide tips</button>
+        `;
+        bar.classList.add('visible');
+    }
+
+    function _getExchangeAdvice(cards, uniqueColors, pairColors, quadColors, favors) {
+        // Check if 1 card away from 7 unique
+        if (uniqueColors === 6) {
+            const missing = ['red','orange','green','blue','purple','white','black'].find(c => !cards[c] || cards[c] === 0);
+            if (missing) {
+                const dup = Object.entries(cards).find(([c, n]) => n >= 2);
+                if (dup) {
+                    return `<strong>You're 1 color from Seven Unique!</strong> You're missing <strong>${missing}</strong>. ` +
+                        `You could swap a <strong>${dup[0]}</strong> (you have ${dup[1]}) for <strong>${missing}</strong>. ` +
+                        `Select your ${dup[0]} card, click "Exchange", and type <strong>${missing}</strong>. Or skip if you want to wait.`;
+                }
+            }
+        }
+        // Check if 1 card from 4-of-a-kind
+        const almostQuad = Object.entries(cards).find(([_, n]) => n === 3);
+        if (almostQuad) {
+            const [color, _] = almostQuad;
+            return `<strong>Almost Four of a Kind!</strong> You have 3 <strong>${color}</strong> cards. ` +
+                `You could spend 2 favors to swap a spare card for a 4th ${color}. Or skip and collect it naturally.`;
+        }
+        return `<strong>Exchange Phase</strong> — You have <strong>${favors} favor tokens</strong>. ` +
+            `You can spend 2 to swap a card you don't need for one you do. Or click <strong>"Skip Exchange →"</strong>.`;
+    }
+
+    function _getDedicateAdvice(cards, uniqueColors, pairColors, quadColors, totalCards, dedications) {
+        // Can make four of a kind?
+        if (quadColors.length > 0) {
+            const [color, count] = quadColors[0];
+            const stackVals = dedications.four_of_a_kind || [];
+            const topVP = stackVals.length > 0 ? stackVals[0] : 4;
+            return {
+                icon: '⭐',
+                text: `<strong>You can dedicate Four of a Kind!</strong> You have ${count} <strong>${color}</strong> cards. ` +
+                    `Click 4 of your ${color} cards at the bottom, then click <strong>"Dedicate Selected"</strong> to earn <strong>${topVP} VP</strong>!`
+            };
+        }
+        // Can make three pairs?
+        if (pairColors.length >= 3) {
+            const pairNames = pairColors.slice(0, 3).map(([c, _]) => c).join(', ');
+            const stackVals = dedications.three_pairs || [];
+            const topVP = stackVals.length > 0 ? stackVals[0] : 4;
+            return {
+                icon: '⭐',
+                text: `<strong>You can dedicate Three Pairs!</strong> You have pairs in: <strong>${pairNames}</strong>. ` +
+                    `Click 2 of each (6 cards total), then <strong>"Dedicate Selected"</strong> for <strong>${topVP} VP</strong>!`
+            };
+        }
+        // Can make seven unique?
+        if (uniqueColors >= 7) {
+            const stackVals = dedications.seven_unique || [];
+            const topVP = stackVals.length > 0 ? stackVals[0] : 4;
+            return {
+                icon: '⭐',
+                text: `<strong>You can dedicate Seven Unique!</strong> You have all 7 colors! ` +
+                    `Click one of each color (7 cards), then <strong>"Dedicate Selected"</strong> for <strong>${topVP} VP</strong>!`
+            };
+        }
+        // Close to something?
+        if (uniqueColors >= 5) {
+            const missing = ['red','orange','green','blue','purple','white','black'].filter(c => !cards[c] || cards[c] === 0);
+            return {
+                icon: '📊',
+                text: `<strong>Getting close!</strong> You have ${uniqueColors}/7 unique colors. Missing: <strong>${missing.join(', ')}</strong>. ` +
+                    `Keep placing tiles to collect those colors. Click <strong>"Skip Dedicate →"</strong> for now.`
+            };
+        }
+        if (pairColors.length >= 2) {
+            const pairNames = pairColors.map(([c, _]) => c).join(', ');
+            return {
+                icon: '📊',
+                text: `<strong>Building up pairs!</strong> You have pairs in: <strong>${pairNames}</strong> (need 3 pairs total). ` +
+                    `Keep collecting! Click <strong>"Skip Dedicate →"</strong> for now.`
+            };
+        }
+        return {
+            icon: '➡️',
+            text: `You have ${totalCards} cards but can't dedicate yet. You need: <strong>4 of one color</strong>, or ` +
+                `<strong>3 pairs</strong> (6 cards, 2 each of 3 colors), or <strong>all 7 colors</strong>. ` +
+                `Click <strong>"Skip Dedicate →"</strong> and keep collecting!`
+        };
+    }
+
+    function _getPlacementAdvice(cards, tiles, gs) {
+        if (!tiles || tiles.length === 0) {
+            return '<strong>No tiles in hand!</strong> This shouldn\'t happen — the game may be ending.';
+        }
+        // Figure out which color the player needs most
+        const needColors = [];
+        const uniqueColors = Object.entries(cards).filter(([_, c]) => c > 0).length;
+        if (uniqueColors >= 5) {
+            // Going for seven unique - need the missing colors
+            const missing = ['red','orange','green','blue','purple','white','black'].filter(c => !cards[c] || cards[c] === 0);
+            needColors.push(...missing);
+        }
+        const almostQuad = Object.entries(cards).find(([_, n]) => n >= 2);
+        if (almostQuad) needColors.push(almostQuad[0]);
+
+        let advice = '<strong>Place a tile!</strong> ';
+        if (needColors.length > 0) {
+            advice += `You're collecting <strong>${needColors.slice(0, 2).join(' and ')}</strong>. `;
+        }
+        advice += 'Tips: <strong>①</strong> Click a tile below to select it. ';
+        advice += '<strong>②</strong> Click it again to rotate (match edge colors for bonus cards!). ';
+        advice += '<strong>③</strong> Click a glowing square on the board to place it. ';
+        advice += 'Remember: the color facing YOUR side gives YOU a card too!';
+
+        return advice;
     }
 
     // ===== Auto-Start from URL params (for iframe embedding) =====

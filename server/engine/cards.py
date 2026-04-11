@@ -23,7 +23,7 @@ CARDS_PER_COLOR = 8
 # Cards to remove per color for fewer players (physical game rules)
 CARDS_TO_REMOVE = {
     2: 3,  # Remove 3 of each color → 5 per color
-    3: 2,  # Remove 2 of each color → 6 per color
+    3: 1,  # Remove 1 of each color → 7 per color
     4: 0,  # Use all 8 per color
 }
 
