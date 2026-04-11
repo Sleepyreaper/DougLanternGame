@@ -5,7 +5,7 @@ class HandRenderer {
     constructor() {
         this.selectedTileId = null;
         this.selectedTileRotation = 0;
-        this.selectedCards = []; // For dedications
+        this.selectedCards = []; // For dedications — may contain same color multiple times
         this.onTileSelect = null; // callback(tileId, rotation)
     }
 
@@ -21,11 +21,18 @@ class HandRenderer {
             const stack = document.createElement('div');
             stack.className = 'card-stack';
 
+            // How many of this color are selected?
+            const selCount = this.selectedCards.filter(c => c === color).length;
+
             const pip = document.createElement('div');
             pip.className = `card-pip bg-${color}`;
-            pip.textContent = count;
+            if (selCount > 0) pip.classList.add('selected');
             pip.dataset.color = color;
-            pip.addEventListener('click', () => this._toggleCardSelection(pip, color));
+
+            // Show selection count — e.g. "2/4" if 2 selected out of 4
+            pip.textContent = selCount > 0 ? `${selCount}/${count}` : count;
+
+            pip.addEventListener('click', () => this._cycleCardSelection(pip, color, count, cardsEl, cards, favorTokens));
             stack.appendChild(pip);
 
             const label = document.createElement('div');
@@ -42,6 +49,14 @@ class HandRenderer {
             favor.className = 'favor-display';
             favor.innerHTML = `<span class="favor-token"></span> ×${favorTokens}`;
             cardsEl.appendChild(favor);
+        }
+
+        // Show total selected
+        if (this.selectedCards.length > 0) {
+            const summary = document.createElement('div');
+            summary.style.cssText = 'font-size: 0.7rem; color: var(--accent); margin-left: 8px; align-self: center;';
+            summary.textContent = `${this.selectedCards.length} selected`;
+            cardsEl.appendChild(summary);
         }
     }
 
@@ -97,14 +112,20 @@ class HandRenderer {
         return result;
     }
 
-    _toggleCardSelection(pip, color) {
-        pip.classList.toggle('selected');
-        if (pip.classList.contains('selected')) {
+    _cycleCardSelection(pip, color, maxCount, cardsEl, cards, favorTokens) {
+        // Cycle: 0 → 1 → 2 → ... → maxCount → 0
+        const currentSel = this.selectedCards.filter(c => c === color).length;
+        const nextSel = (currentSel + 1) > maxCount ? 0 : currentSel + 1;
+
+        // Remove all of this color from selection
+        this.selectedCards = this.selectedCards.filter(c => c !== color);
+        // Add the new count
+        for (let i = 0; i < nextSel; i++) {
             this.selectedCards.push(color);
-        } else {
-            const idx = this.selectedCards.indexOf(color);
-            if (idx >= 0) this.selectedCards.splice(idx, 1);
         }
+
+        // Re-render to update display
+        this.renderMyCards(cardsEl, cards, favorTokens);
     }
 
     clearSelection() {

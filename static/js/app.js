@@ -129,11 +129,7 @@
         const isMyTurn = gs.current_player === myId;
         const myPlayer = gs.players.find(p => p.id === myId);
 
-        // Show tutorial on very first game
-        if (!tutorialShownOnFirstGame && gs.turn_number <= 1) {
-            tutorialShownOnFirstGame = true;
-            showTutorial();
-        }
+        // Tutorial is available via "How to Play" button — don't force it
 
         // Track turns for coach tips
         if (isMyTurn) turnCount = gs.turn_number;
@@ -224,8 +220,24 @@
             }
 
             if (!dedType) {
-                hud.addLogEntry(document.getElementById('log-entries'),
-                    'Invalid selection. Need: 7 unique, 3 pairs (6 cards), or 4 of a kind');
+                const n = selected.length;
+                let hint = '';
+                if (n === 0) {
+                    hint = 'Click your lantern cards below to select them first.';
+                } else if (n < 4) {
+                    hint = `You selected ${n} card(s). Click cards more times to select more. Need: 4 same color, 6 for pairs, or 7 unique.`;
+                } else if (n === 4) {
+                    hint = 'For Four of a Kind, all 4 cards must be the same color. Click to adjust.';
+                } else if (n === 5) {
+                    hint = `${n} cards selected — doesn't match any set. Need exactly 4 (same color), 6 (3 pairs), or 7 (all unique).`;
+                } else if (n === 6) {
+                    hint = 'For Three Pairs, you need exactly 2 each of 3 different colors. Click to adjust.';
+                } else if (n === 7) {
+                    hint = 'For Seven Unique, you need 1 of each of the 7 different colors.';
+                } else {
+                    hint = `Too many cards (${n}). Max is 7 for Seven Unique.`;
+                }
+                hud.addLogEntry(document.getElementById('log-entries'), hint);
                 return;
             }
 
@@ -593,14 +605,7 @@
         return advice;
     }
 
-    // ===== Auto-Start from URL params (for iframe embedding) =====
-    if (autoMode === 'ai' && autoDifficulty) {
-        const name = autoName || nameInput.value.trim() || 'Player';
-        nameInput.value = name;
-        // Small delay for rendering
-        setTimeout(() => {
-            connectAndDo(() => ws.createVsAI(autoDifficulty, autoNumAI));
-        }, 100);
-    }
+    // ===== Auto-Start from URL params (kept for direct links) =====
+    // No longer auto-starts from casino — players use the lobby
 
 })();
