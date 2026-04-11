@@ -90,59 +90,73 @@ class BoardRenderer {
         g.setAttribute('class', 'tile-group');
         g.setAttribute('transform', `translate(${x}, ${y})`);
 
-        const half = TILE_SIZE / 2;
+        const S = TILE_SIZE;
+        const E = Math.round(S * 0.17); // Edge strip width (~17%)
         const colors = tile.colors;
 
-        // Background
-        const bg = this._rect(0, 0, TILE_SIZE, TILE_SIZE, 'tile-bg');
-        bg.setAttribute('rx', '4');
+        // Tile background (dark lake)
+        const bg = this._rect(0, 0, S, S, 'tile-bg');
+        bg.setAttribute('rx', '3');
         g.appendChild(bg);
 
-        // Four triangular quadrants
-        // North triangle
-        g.appendChild(this._triangle(
-            [[half, half], [0, 0], [TILE_SIZE, 0]],
-            LANTERN_COLORS[colors.north]
-        ));
-        // East triangle
-        g.appendChild(this._triangle(
-            [[half, half], [TILE_SIZE, 0], [TILE_SIZE, TILE_SIZE]],
-            LANTERN_COLORS[colors.east]
-        ));
-        // South triangle
-        g.appendChild(this._triangle(
-            [[half, half], [TILE_SIZE, TILE_SIZE], [0, TILE_SIZE]],
-            LANTERN_COLORS[colors.south]
-        ));
-        // West triangle
-        g.appendChild(this._triangle(
-            [[half, half], [0, TILE_SIZE], [0, 0]],
-            LANTERN_COLORS[colors.west]
-        ));
+        // Lake center
+        const center = this._rect(E, E, S - 2 * E, S - 2 * E);
+        center.setAttribute('fill', '#1a3a5a');
+        center.setAttribute('rx', '2');
+        center.setAttribute('class', 'tile-lake');
+        g.appendChild(center);
 
-        // Thin borders between quadrants
-        const lineStyle = 'stroke: rgba(0,0,0,0.3); stroke-width: 1';
-        g.appendChild(this._line(half, half, half, 0, lineStyle));
-        g.appendChild(this._line(half, half, TILE_SIZE, half, lineStyle));
-        g.appendChild(this._line(half, half, half, TILE_SIZE, lineStyle));
-        g.appendChild(this._line(half, half, 0, half, lineStyle));
+        // Water ripple hint
+        const ripple = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+        ripple.setAttribute('cx', S / 2);
+        ripple.setAttribute('cy', S / 2);
+        ripple.setAttribute('rx', S * 0.18);
+        ripple.setAttribute('ry', S * 0.10);
+        ripple.setAttribute('fill', 'none');
+        ripple.setAttribute('stroke', 'rgba(255,255,255,0.08)');
+        ripple.setAttribute('stroke-width', '1');
+        g.appendChild(ripple);
+
+        // Edge strips (colored borders along each side)
+        // North strip
+        g.appendChild(this._edgeStrip(E, 0, S - 2 * E, E, LANTERN_COLORS[colors.north]));
+        // South strip
+        g.appendChild(this._edgeStrip(E, S - E, S - 2 * E, E, LANTERN_COLORS[colors.south]));
+        // West strip
+        g.appendChild(this._edgeStrip(0, E, E, S - 2 * E, LANTERN_COLORS[colors.west]));
+        // East strip
+        g.appendChild(this._edgeStrip(S - E, E, E, S - 2 * E, LANTERN_COLORS[colors.east]));
+
+        // Corner fills (blend the two adjacent edge colors)
+        g.appendChild(this._cornerRect(0, 0, E, E, LANTERN_COLORS[colors.north], LANTERN_COLORS[colors.west]));
+        g.appendChild(this._cornerRect(S - E, 0, E, E, LANTERN_COLORS[colors.north], LANTERN_COLORS[colors.east]));
+        g.appendChild(this._cornerRect(0, S - E, E, E, LANTERN_COLORS[colors.south], LANTERN_COLORS[colors.west]));
+        g.appendChild(this._cornerRect(S - E, S - E, E, E, LANTERN_COLORS[colors.south], LANTERN_COLORS[colors.east]));
+
+        // Small lantern glow in center
+        const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        glow.setAttribute('cx', S / 2);
+        glow.setAttribute('cy', S / 2);
+        glow.setAttribute('r', '4');
+        glow.setAttribute('fill', 'rgba(255, 200, 80, 0.25)');
+        g.appendChild(glow);
 
         // Platform marker
         if (tile.platform) {
             const marker = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            marker.setAttribute('cx', half);
-            marker.setAttribute('cy', half);
-            marker.setAttribute('r', '8');
+            marker.setAttribute('cx', S / 2);
+            marker.setAttribute('cy', S / 2);
+            marker.setAttribute('r', '7');
             marker.setAttribute('class', 'platform-marker');
             g.appendChild(marker);
         }
 
         // Outer border
-        const border = this._rect(0, 0, TILE_SIZE, TILE_SIZE);
-        border.setAttribute('rx', '4');
+        const border = this._rect(0, 0, S, S);
+        border.setAttribute('rx', '3');
         border.setAttribute('fill', 'none');
-        border.setAttribute('stroke', 'rgba(255,255,255,0.15)');
-        border.setAttribute('stroke-width', '1');
+        border.setAttribute('stroke', 'rgba(255,255,255,0.12)');
+        border.setAttribute('stroke-width', '0.8');
         g.appendChild(border);
 
         this.tilesGroup.appendChild(g);
@@ -176,12 +190,27 @@ class BoardRenderer {
         return rect;
     }
 
-    _triangle(points, fill) {
-        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-        poly.setAttribute('points', points.map(p => p.join(',')).join(' '));
-        poly.setAttribute('fill', fill);
-        poly.setAttribute('class', 'tile-quadrant');
-        return poly;
+    _edgeStrip(x, y, w, h, fill) {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', w);
+        rect.setAttribute('height', h);
+        rect.setAttribute('fill', fill);
+        rect.setAttribute('class', 'tile-edge');
+        return rect;
+    }
+
+    _cornerRect(x, y, w, h, color1, color2) {
+        // Corner gets a blend of the two adjacent edge colors (just use darker shade)
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', w);
+        rect.setAttribute('height', h);
+        rect.setAttribute('fill', color1);
+        rect.setAttribute('opacity', '0.5');
+        return rect;
     }
 
     _line(x1, y1, x2, y2, style) {
@@ -196,9 +225,11 @@ class BoardRenderer {
 
     /**
      * Render a mini-tile SVG for the player's hand.
+     * Edge-strip style matching the board tiles.
      */
     static renderMiniTile(tile, size = 60) {
-        const half = size / 2;
+        const S = size;
+        const E = Math.round(S * 0.17);
         const colors = {
             north: LANTERN_COLORS[tile.north],
             east: LANTERN_COLORS[tile.east],
@@ -206,30 +237,34 @@ class BoardRenderer {
             west: LANTERN_COLORS[tile.west],
         };
 
-        let svg = `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
-        svg += `<rect width="${size}" height="${size}" fill="#1a2840" rx="4"/>`;
+        let svg = `<svg viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg">`;
+        // Background
+        svg += `<rect width="${S}" height="${S}" fill="#0f1f35" rx="3"/>`;
+        // Lake center
+        svg += `<rect x="${E}" y="${E}" width="${S - 2 * E}" height="${S - 2 * E}" fill="#1a3a5a" rx="2"/>`;
+        // Water ripple
+        svg += `<ellipse cx="${S/2}" cy="${S/2}" rx="${S*0.16}" ry="${S*0.09}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="0.8"/>`;
 
-        // North
-        svg += `<polygon points="${half},${half} 0,0 ${size},0" fill="${colors.north}" opacity="0.85"/>`;
-        // East
-        svg += `<polygon points="${half},${half} ${size},0 ${size},${size}" fill="${colors.east}" opacity="0.85"/>`;
-        // South
-        svg += `<polygon points="${half},${half} ${size},${size} 0,${size}" fill="${colors.south}" opacity="0.85"/>`;
-        // West
-        svg += `<polygon points="${half},${half} 0,${size} 0,0" fill="${colors.west}" opacity="0.85"/>`;
+        // Edge strips
+        svg += `<rect x="${E}" y="0" width="${S - 2*E}" height="${E}" fill="${colors.north}"/>`;   // North
+        svg += `<rect x="${E}" y="${S-E}" width="${S - 2*E}" height="${E}" fill="${colors.south}"/>`; // South
+        svg += `<rect x="0" y="${E}" width="${E}" height="${S - 2*E}" fill="${colors.west}"/>`;     // West
+        svg += `<rect x="${S-E}" y="${E}" width="${E}" height="${S - 2*E}" fill="${colors.east}"/>`; // East
 
-        // Divider lines
-        const ls = 'stroke:rgba(0,0,0,0.3);stroke-width:1';
-        svg += `<line x1="${half}" y1="${half}" x2="${half}" y2="0" style="${ls}"/>`;
-        svg += `<line x1="${half}" y1="${half}" x2="${size}" y2="${half}" style="${ls}"/>`;
-        svg += `<line x1="${half}" y1="${half}" x2="${half}" y2="${size}" style="${ls}"/>`;
-        svg += `<line x1="${half}" y1="${half}" x2="0" y2="${half}" style="${ls}"/>`;
+        // Corners
+        svg += `<rect x="0" y="0" width="${E}" height="${E}" fill="${colors.north}" opacity="0.5"/>`;
+        svg += `<rect x="${S-E}" y="0" width="${E}" height="${E}" fill="${colors.north}" opacity="0.5"/>`;
+        svg += `<rect x="0" y="${S-E}" width="${E}" height="${E}" fill="${colors.south}" opacity="0.5"/>`;
+        svg += `<rect x="${S-E}" y="${S-E}" width="${E}" height="${E}" fill="${colors.south}" opacity="0.5"/>`;
+
+        // Lantern glow
+        svg += `<circle cx="${S/2}" cy="${S/2}" r="3" fill="rgba(255, 200, 80, 0.25)"/>`;
 
         if (tile.platform) {
-            svg += `<circle cx="${half}" cy="${half}" r="6" fill="gold" stroke="#b8860b" stroke-width="1"/>`;
+            svg += `<circle cx="${S/2}" cy="${S/2}" r="5" fill="gold" stroke="#b8860b" stroke-width="0.8"/>`;
         }
 
-        svg += `<rect width="${size}" height="${size}" fill="none" stroke="rgba(255,255,255,0.15)" rx="4"/>`;
+        svg += `<rect width="${S}" height="${S}" fill="none" stroke="rgba(255,255,255,0.12)" rx="3"/>`;
         svg += `</svg>`;
         return svg;
     }

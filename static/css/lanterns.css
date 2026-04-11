@@ -382,7 +382,9 @@ input[type="text"]:focus {
     justify-content: center;
     overflow: hidden;
     position: relative;
-    background: url('/static/assets/board-texture.png') center/cover no-repeat;
+    background:
+        radial-gradient(ellipse at 50% 40%, rgba(20, 60, 100, 0.3) 0%, transparent 70%),
+        linear-gradient(180deg, #0a1628 0%, #0d2240 40%, #0a1a30 100%);
     border-radius: 4px;
     padding: 4%;
 }
@@ -398,13 +400,22 @@ input[type="text"]:focus {
 .tile-group { cursor: default; }
 
 .tile-bg {
-    fill: #1a2840;
-    stroke: #2a3a5a;
-    stroke-width: 1;
+    fill: #0f1f35;
+    stroke: #253a55;
+    stroke-width: 0.8;
 }
 
-.tile-quadrant { opacity: 0.85; }
-.tile-quadrant:hover { opacity: 1; }
+.tile-lake {
+    opacity: 0.9;
+}
+
+.tile-edge {
+    opacity: 0.88;
+}
+
+.tile-edge:hover {
+    opacity: 1;
+}
 
 .platform-marker {
     fill: gold;
