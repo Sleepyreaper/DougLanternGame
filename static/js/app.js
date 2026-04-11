@@ -288,7 +288,10 @@
         gameState = null;
         hand.clearSelection();
         lastCoachKey = null;
+        lastSmartCoach = '';
         turnCount = 0;
+        ws.off('connected');
+        ws.disconnect();
         showScreen('lobby-screen');
     });
 
@@ -313,9 +316,11 @@
         gameState = null;
         hand.clearSelection();
         lastCoachKey = null;
+        lastSmartCoach = '';
         turnCount = 0;
         document.getElementById('coach-bar').classList.remove('visible');
-        if (ws.ws) ws.ws.close();
+        ws.off('connected'); // Prevent reconnect from auto-starting a game
+        ws.disconnect();
         showScreen('lobby-screen');
     });
 
@@ -672,9 +677,9 @@
 
     // Leave game (waiting room)
     document.getElementById('btn-leave').addEventListener('click', () => {
-        if (ws.ws) ws.ws.close();
+        ws.off('connected');
+        ws.disconnect();
         showScreen('lobby-screen');
-        startGamePoll();
     });
 
     // Start polling when on lobby screen

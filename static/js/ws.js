@@ -49,6 +49,18 @@ class LanternsWS {
         this.handlers[type] = handler;
     }
 
+    off(type) {
+        delete this.handlers[type];
+    }
+
+    disconnect() {
+        this.reconnectAttempts = this.maxReconnectAttempts; // Prevent reconnection
+        if (this.ws) {
+            this.ws.close();
+            this.ws = null;
+        }
+    }
+
     send(data) {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify(data));
