@@ -23,6 +23,15 @@
     function showScreen(id) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(id).classList.add('active');
+
+        // Go fullscreen when entering game, exit when leaving
+        if (id === 'game-screen') {
+            const el = document.documentElement;
+            const rfs = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+            if (rfs) rfs.call(el).catch(() => {});
+        } else if (document.fullscreenElement || document.webkitFullscreenElement) {
+            (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch(() => {});
+        }
     }
 
     // ===== Lobby =====
