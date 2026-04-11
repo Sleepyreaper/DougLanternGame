@@ -290,6 +290,18 @@
     // Review rules from game over
     document.getElementById('btn-gameover-help').addEventListener('click', showTutorial);
 
+    // Quit game
+    document.getElementById('btn-quit-game').addEventListener('click', () => {
+        if (!gameState || !confirm('Quit this game?')) return;
+        gameState = null;
+        hand.clearSelection();
+        lastCoachKey = null;
+        turnCount = 0;
+        document.getElementById('coach-bar').classList.remove('visible');
+        if (ws.ws) ws.ws.close();
+        showScreen('lobby-screen');
+    });
+
     // ===== Handle tile selection updates =====
     hand.onTileSelect = () => {
         renderGame(); // Re-render to update valid spots visibility
