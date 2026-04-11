@@ -934,3 +934,75 @@ input[type="text"]:focus {
     font-size: 0.78rem;
     margin-bottom: 4px;
 }
+
+/* ===== Game List (Lobby) ===== */
+.game-list {
+    margin-top: 16px;
+    text-align: left;
+}
+
+.game-list h3 {
+    font-size: 0.9rem;
+    color: var(--accent);
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.no-games {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    text-align: center;
+    padding: 12px;
+}
+
+.game-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+}
+
+.game-row.joinable {
+    border-color: var(--accent);
+    border-color: rgba(240, 160, 48, 0.3);
+}
+
+.game-row.in-progress {
+    opacity: 0.6;
+}
+
+.game-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.game-code-small {
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    font-weight: bold;
+}
+
+.game-players {
+    font-size: 0.8rem;
+    color: var(--text-primary);
+}
+
+.game-spots {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+}
+
+.game-row.joinable .game-spots {
+    color: #28a745;
+}
+
+.btn-sm {
+    padding: 6px 14px;
+    font-size: 0.75rem;
+}

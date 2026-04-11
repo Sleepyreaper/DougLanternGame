@@ -12,6 +12,7 @@
     let coachDismissed = false;
     window._dismissCoach = () => { coachDismissed = true; document.getElementById('coach-bar').classList.remove('visible'); };
     let tutorialShownOnFirstGame = false;
+    let gamePollInterval = null;
 
     // ===== URL Parameter Auto-Start =====
     const urlParams = new URLSearchParams(window.location.search);
@@ -24,6 +25,9 @@
     function showScreen(id) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(id).classList.add('active');
+        // Manage game list polling
+        if (id === 'lobby-screen') startGamePoll();
+        else stopGamePoll();
     }
 
     // ===== Lobby =====
@@ -605,7 +609,80 @@
         return advice;
     }
 
-    // ===== Auto-Start from URL params (kept for direct links) =====
-    // No longer auto-starts from casino — players use the lobby
+    // ===== Live Game List =====
+
+    async function refreshGameList() {
+        try {
+            const basePath = location.pathname.replace(/\/+$/, '');
+            const resp = await fetch(`${basePath}/api/games`);
+            const data = await resp.json();
+            const games = data.games || [];
+            const container = document.getElementById('games-list-inner');
+
+            const joinable = games.filter(g => g.joinable);
+            const inProgress = games.filter(g => g.phase === 'playing');
+
+            if (joinable.length === 0 && inProgress.length === 0) {
+                container.innerHTML = '<p class="no-games">No games right now. Create one or play vs AI!</p>';
+                return;
+            }
+
+            let html = '';
+            for (const g of joinable) {
+                const spots = 4 - g.num_players;
+                html += `<div class="game-row joinable">
+                    <div class="game-info">
+                        <span class="game-code-small">${g.game_id}</span>
+                        <span class="game-players">${g.players.join(', ')}</span>
+                        <span class="game-spots">${spots} spot${spots !== 1 ? 's' : ''} open</span>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="window._joinGame('${g.game_id}')">Join</button>
+                </div>`;
+            }
+            for (const g of inProgress) {
+                html += `<div class="game-row in-progress">
+                    <div class="game-info">
+                        <span class="game-code-small">${g.game_id}</span>
+                        <span class="game-players">${g.players.join(', ')}</span>
+                        <span class="game-spots">In progress</span>
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+        } catch (e) {
+            // Silently fail — lobby will refresh again
+        }
+    }
+
+    function startGamePoll() {
+        refreshGameList();
+        if (gamePollInterval) clearInterval(gamePollInterval);
+        gamePollInterval = setInterval(refreshGameList, 3000);
+    }
+
+    function stopGamePoll() {
+        if (gamePollInterval) { clearInterval(gamePollInterval); gamePollInterval = null; }
+    }
+
+    // Join from game list
+    window._joinGame = (gameId) => {
+        const name = nameInput.value.trim() || 'Player';
+        connectAndDo(() => ws.joinGame(gameId));
+    };
+
+    // Leave game (waiting room)
+    document.getElementById('btn-leave').addEventListener('click', () => {
+        if (ws.ws) ws.ws.close();
+        showScreen('lobby-screen');
+        startGamePoll();
+    });
+
+    // Start polling when on lobby screen
+    startGamePoll();
+
+    // Stop polling when leaving lobby
+    const _origShowScreen = showScreen;
+    // We need to hook into screen changes to manage polling
+    // Poll starts when lobby is shown, stops otherwise
 
 })();
