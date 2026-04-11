@@ -42,12 +42,26 @@ body {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
+    background: linear-gradient(rgba(10, 14, 26, 0.55), rgba(10, 14, 26, 0.7)),
+                url('/static/assets/bg-lake.png') center/cover no-repeat;
 }
 
 .lobby-container {
     text-align: center;
     max-width: 400px;
     padding: 40px;
+    background: rgba(20, 25, 41, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 16px;
+    border: 1px solid rgba(240, 160, 48, 0.15);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.lobby-logo {
+    width: 100%;
+    max-width: 320px;
+    margin-bottom: 24px;
 }
 
 .lobby-container h1 {
@@ -368,6 +382,9 @@ input[type="text"]:focus {
     justify-content: center;
     overflow: hidden;
     position: relative;
+    background: url('/static/assets/board-texture.png') center/cover no-repeat;
+    border-radius: 4px;
+    padding: 4%;
 }
 
 #board-svg {
@@ -434,20 +451,28 @@ input[type="text"]:focus {
 }
 
 .card-pip {
-    width: 32px;
-    height: 40px;
-    border-radius: 4px;
+    width: 44px;
+    height: 56px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     font-weight: 700;
     color: #fff;
     border: 2px solid rgba(255,255,255,0.2);
     cursor: pointer;
     transition: transform 0.15s, box-shadow 0.15s;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
 }
+
+/* Lantern sprite backgrounds for card pips (3×2 grid) */
+.card-pip.bg-orange  { background: url('/static/assets/lanterns-strip.png') 0% 0%     / 300% 200%; }
+.card-pip.bg-green   { background: url('/static/assets/lanterns-strip.png') 50% 0%    / 300% 200%; }
+.card-pip.bg-blue    { background: url('/static/assets/lanterns-strip.png') 100% 0%   / 300% 200%; }
+.card-pip.bg-purple  { background: url('/static/assets/lanterns-strip.png') 0% 100%   / 300% 200%; }
+.card-pip.bg-red     { background: url('/static/assets/lanterns-strip.png') 50% 100%  / 300% 200%; }
+.card-pip.bg-white   { background: url('/static/assets/lanterns-strip.png') 100% 100% / 300% 200%; color: #fff !important; }
 
 .card-pip:hover {
     transform: translateY(-3px);
@@ -803,6 +828,13 @@ input[type="text"]:focus {
     overflow: hidden;
     flex-shrink: 0;
     border: 1px solid rgba(255,255,255,0.1);
+}
+
+.tut-tile-img {
+    width: 80px;
+    height: 80px;
+    border-radius: 8px;
+    flex-shrink: 0;
 }
 
 .tut-quad {
