@@ -1,0 +1,386 @@
+/**
+ * Main Lanterns application — ties WebSocket, Board, Hand, and HUD together.
+ */
+(function () {
+    const ws = new LanternsWS();
+    const board = new BoardRenderer('board-svg');
+    const hand = new HandRenderer();
+    const hud = new HUD();
+
+    let myId = null;
+    let gameState = null;
+    let coachDismissed = false;
+    let tutorialShownOnFirstGame = false;
+
+    // ===== URL Parameter Auto-Start =====
+    const urlParams = new URLSearchParams(window.location.search);
+    const autoMode = urlParams.get('mode');         // 'ai'
+    const autoDifficulty = urlParams.get('difficulty'); // 'easy', 'medium', 'hard'
+    const autoName = urlParams.get('autoname') || '';
+    const autoNumAI = parseInt(urlParams.get('num_ai') || '1') || 1;
+
+    // ===== Screen Management =====
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    // ===== Lobby =====
+    const nameInput = document.getElementById('player-name');
+    const btnCreate = document.getElementById('btn-create');
+    const btnJoin = document.getElementById('btn-join');
+    const joinCode = document.getElementById('join-code');
+    const btnVsAI = document.getElementById('btn-vs-ai');
+
+    // Difficulty selector
+    let selectedDifficulty = 'easy';
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedDifficulty = btn.dataset.diff;
+        });
+    });
+
+    function connectAndDo(action) {
+        const name = nameInput.value.trim() || 'Player';
+        ws.connect(name);
+        ws.on('connected', (data) => {
+            myId = data.player_id;
+            action();
+        });
+    }
+
+    btnVsAI.addEventListener('click', () => {
+        const numAI = parseInt(document.getElementById('ai-count').value) || 1;
+        connectAndDo(() => ws.createVsAI(selectedDifficulty, numAI));
+    });
+
+    btnCreate.addEventListener('click', () => {
+        connectAndDo(() => ws.createGame());
+    });
+
+    btnJoin.addEventListener('click', () => {
+        const code = joinCode.value.trim();
+        if (!code) return;
+        connectAndDo(() => ws.joinGame(code));
+    });
+
+    // ===== Waiting Room =====
+    ws.on('game_created', (data) => {
+        document.getElementById('wait-game-id').textContent = data.game_id;
+        document.getElementById('wait-code-display').textContent = data.game_id;
+        showScreen('waiting-screen');
+        updateWaitingRoom([data.player]);
+        // Show start button for creator
+        document.getElementById('btn-start').style.display = 'inline-block';
+    });
+
+    ws.on('player_joined', (data) => {
+        if (!document.getElementById('waiting-screen').classList.contains('active')) {
+            // We just joined
+            document.getElementById('wait-game-id').textContent = data.game_id;
+            document.getElementById('wait-code-display').textContent = data.game_id;
+            showScreen('waiting-screen');
+        }
+        updateWaitingRoom(data.all_players);
+    });
+
+    function updateWaitingRoom(players) {
+        const el = document.getElementById('wait-players');
+        el.innerHTML = '';
+        for (const p of players) {
+            const chip = document.createElement('div');
+            chip.className = 'player-chip';
+            chip.textContent = `${p.name} (Seat ${p.seat + 1})`;
+            el.appendChild(chip);
+        }
+        document.getElementById('wait-status').textContent =
+            `${players.length}/4 players · ${players.length >= 2 ? 'Ready to start!' : 'Need at least 2 players'}`;
+    }
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+        ws.startGame();
+    });
+
+    // ===== Game State Updates =====
+    ws.on('game_state', (data) => {
+        gameState = data;
+        showScreen('game-screen');
+        renderGame();
+    });
+
+    ws.on('game_over', (data) => {
+        showGameOver(data.scores);
+    });
+
+    ws.on('error', (data) => {
+        console.warn('Server error:', data.message);
+        // Show as a brief toast-like notification
+        hud.addLogEntry(document.getElementById('log-entries'), `⚠ ${data.message}`);
+    });
+
+    // ===== Render Game =====
+    function renderGame() {
+        if (!gameState) return;
+
+        const gs = gameState;
+        const isMyTurn = gs.current_player === myId;
+        const myPlayer = gs.players.find(p => p.id === myId);
+
+        // Show tutorial on very first game
+        if (!tutorialShownOnFirstGame && gs.turn_number <= 1) {
+            tutorialShownOnFirstGame = true;
+            showTutorial();
+        }
+
+        // Track turns for coach tips
+        if (isMyTurn) turnCount = gs.turn_number;
+
+        // Coach bar
+        updateCoach(gs.turn_phase, isMyTurn);
+
+        // HUD
+        hud.renderTurnIndicator(
+            document.getElementById('turn-indicator'),
+            gs.current_player, gs.turn_phase, myId, gs.players
+        );
+        hud.renderSupply(document.getElementById('supply-display'), gs.card_supply);
+        hud.renderDedications(document.getElementById('dedication-stacks'), gs.dedications);
+        hud.renderOpponents(
+            document.getElementById('opponents-bar'),
+            gs.players, myId, gs.current_player
+        );
+
+        // Board
+        board.render(gs.board, isMyTurn ? gs.valid_positions : null);
+
+        // Player's own stuff
+        if (myPlayer) {
+            hand.renderMyCards(
+                document.getElementById('my-cards'),
+                myPlayer.hand.cards,
+                myPlayer.hand.favor_tokens
+            );
+            hand.renderMyTiles(
+                document.getElementById('my-tiles'),
+                myPlayer.tiles || []
+            );
+        }
+
+        // Action buttons
+        hud.renderActionButtons(
+            document.getElementById('action-buttons'),
+            gs.turn_phase,
+            isMyTurn,
+            myPlayer?.hand || {},
+            hand.getSelectedCards()
+        );
+
+        // Wire up action buttons
+        wireActionButtons();
+    }
+
+    function wireActionButtons() {
+        const skipExch = document.getElementById('btn-skip-exchange');
+        if (skipExch) skipExch.onclick = () => { ws.skipExchange(); hand.clearSelection(); };
+
+        const doExch = document.getElementById('btn-do-exchange');
+        if (doExch) doExch.onclick = () => {
+            const selected = hand.getSelectedCards();
+            if (selected.length !== 1) {
+                hud.addLogEntry(document.getElementById('log-entries'), 'Select exactly 1 card to give up');
+                return;
+            }
+            const give = selected[0];
+            // Prompt for which color to take (simple prompt for now)
+            const take = prompt('Which color do you want? (red/orange/green/blue/purple/white/black)');
+            if (take) {
+                ws.exchange(give, take.toLowerCase().trim());
+                hand.clearSelection();
+            }
+        };
+
+        const skipDed = document.getElementById('btn-skip-dedicate');
+        if (skipDed) skipDed.onclick = () => { ws.skipDedicate(); hand.clearSelection(); };
+
+        const doDed = document.getElementById('btn-do-dedicate');
+        if (doDed) doDed.onclick = () => {
+            const selected = hand.getSelectedCards();
+            let dedType = null;
+
+            // Auto-detect dedication type from selection
+            if (selected.length === 7 && new Set(selected).size === 7) {
+                dedType = 'seven_unique';
+            } else if (selected.length === 6) {
+                const counts = {};
+                selected.forEach(c => counts[c] = (counts[c] || 0) + 1);
+                if (Object.keys(counts).length === 3 && Object.values(counts).every(v => v === 2)) {
+                    dedType = 'three_pairs';
+                }
+            } else if (selected.length === 4 && new Set(selected).size === 1) {
+                dedType = 'four_of_a_kind';
+            }
+
+            if (!dedType) {
+                hud.addLogEntry(document.getElementById('log-entries'),
+                    'Invalid selection. Need: 7 unique, 3 pairs (6 cards), or 4 of a kind');
+                return;
+            }
+
+            ws.dedicate(dedType, selected);
+            hand.clearSelection();
+        };
+    }
+
+    // ===== Board Placement =====
+    board.onSpotClick = (row, col) => {
+        if (!gameState || gameState.current_player !== myId) return;
+        if (hand.selectedTileId === null) {
+            hud.addLogEntry(document.getElementById('log-entries'), 'Select a tile from your hand first');
+            return;
+        }
+
+        ws.placeTile(hand.selectedTileId, row, col, hand.selectedTileRotation);
+        hand.clearSelection();
+    };
+
+    // ===== Game Over =====
+    function showGameOver(scores) {
+        const overlay = document.getElementById('game-over-overlay');
+        overlay.style.display = 'flex';
+
+        const scoresEl = document.getElementById('final-scores');
+        scoresEl.innerHTML = '';
+
+        for (const s of scores) {
+            const row = document.createElement('div');
+            row.className = 'score-row';
+            if (s.rank === 1) row.classList.add('winner');
+            row.innerHTML = `
+                <span class="score-rank">#${s.rank}</span>
+                <span class="score-name">${s.name}${s.player_id === myId ? ' (you)' : ''}</span>
+                <span class="score-vp">${s.vp} VP</span>
+            `;
+            scoresEl.appendChild(row);
+        }
+    }
+
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+        document.getElementById('game-over-overlay').style.display = 'none';
+        gameState = null;
+        hand.clearSelection();
+        lastCoachKey = null;
+        turnCount = 0;
+        showScreen('lobby-screen');
+    });
+
+    // Play Again — restart with same settings
+    document.getElementById('btn-play-again').addEventListener('click', () => {
+        document.getElementById('game-over-overlay').style.display = 'none';
+        gameState = null;
+        hand.clearSelection();
+        lastCoachKey = null;
+        turnCount = 0;
+        tutorialShownOnFirstGame = true; // Don't re-show tutorial
+        const name = nameInput.value.trim() || 'Player';
+        connectAndDo(() => ws.createVsAI(selectedDifficulty, parseInt(document.getElementById('ai-count').value) || 1));
+    });
+
+    // Review rules from game over
+    document.getElementById('btn-gameover-help').addEventListener('click', showTutorial);
+
+    // ===== Handle tile selection updates =====
+    hand.onTileSelect = () => {
+        renderGame(); // Re-render to update valid spots visibility
+    };
+
+    // ===== Tutorial Modal =====
+    function showTutorial() {
+        document.getElementById('how-to-play-modal').style.display = 'flex';
+    }
+
+    function hideTutorial() {
+        document.getElementById('how-to-play-modal').style.display = 'none';
+    }
+
+    document.getElementById('btn-how-to-play').addEventListener('click', showTutorial);
+    document.getElementById('btn-close-tutorial').addEventListener('click', hideTutorial);
+    document.getElementById('btn-close-tutorial-bottom').addEventListener('click', hideTutorial);
+    document.getElementById('btn-help-ingame').addEventListener('click', showTutorial);
+
+    // Close modal on backdrop click
+    document.getElementById('how-to-play-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'how-to-play-modal') hideTutorial();
+    });
+
+    // ===== Coach Bar (contextual tips) =====
+    const COACH_TIPS = {
+        'exchange': {
+            icon: '1️⃣',
+            text: '<strong>Exchange Phase</strong> — You can spend 2 favor tokens (red circles) to swap one of your lantern cards for a different color. This is optional — <strong>Skip Exchange</strong> if you don\'t need to swap.'
+        },
+        'dedicate': {
+            icon: '2️⃣',
+            text: '<strong>Dedicate Phase</strong> — Trade in a set of lantern cards for VP! Click your colored cards below to select them, then hit <strong>Dedicate Selected</strong>. Need: 7 unique colors, OR 3 pairs, OR 4 of a kind. Skip if you can\'t or don\'t want to.'
+        },
+        'place_tile': {
+            icon: '3️⃣',
+            text: '<strong>Place a Tile</strong> — Click a tile in your hand (bottom), then click it again to <strong>rotate</strong> it. Finally, click a <strong>glowing dashed square</strong> on the board to place it. Try to match edge colors for bonus cards!'
+        },
+        'final': {
+            icon: '🏁',
+            text: '<strong>Final Round</strong> — All tiles have been placed! You can still Exchange and Dedicate one last time. Click <strong>End Turn</strong> when done.'
+        },
+        'waiting': {
+            icon: '⏳',
+            text: 'Waiting for the AI to play... Watch what cards they collect — you can see everyone\'s lantern cards!'
+        },
+        'first_turn': {
+            icon: '🎓',
+            text: '<strong>Welcome!</strong> Your first turn! Each turn has 3 phases: <strong>Exchange → Dedicate → Place Tile</strong>. For now, just <strong>Skip Exchange</strong>, <strong>Skip Dedicate</strong>, then place a tile. You\'ll get the hang of it!'
+        }
+    };
+
+    let lastCoachKey = null;
+    let turnCount = 0;
+
+    function updateCoach(turnPhase, isMyTurn) {
+        if (coachDismissed) return;
+
+        const bar = document.getElementById('coach-bar');
+        let key;
+
+        if (!isMyTurn) {
+            key = 'waiting';
+        } else if (turnCount <= 2 && turnPhase === 'exchange') {
+            key = 'first_turn';
+        } else {
+            key = turnPhase;
+        }
+
+        if (key === lastCoachKey) return;
+        lastCoachKey = key;
+
+        const tip = COACH_TIPS[key];
+        if (!tip) { bar.classList.remove('visible'); return; }
+
+        bar.innerHTML = `
+            <span class="coach-icon">${tip.icon}</span>
+            <span class="coach-text">${tip.text}</span>
+            <button class="coach-dismiss" onclick="document.getElementById('coach-bar').classList.remove('visible')">hide tips</button>
+        `;
+        bar.classList.add('visible');
+    }
+
+    // ===== Auto-Start from URL params (for iframe embedding) =====
+    if (autoMode === 'ai' && autoDifficulty) {
+        const name = autoName || nameInput.value.trim() || 'Player';
+        nameInput.value = name;
+        // Small delay for rendering
+        setTimeout(() => {
+            connectAndDo(() => ws.createVsAI(autoDifficulty, autoNumAI));
+        }, 100);
+    }
+
+})();

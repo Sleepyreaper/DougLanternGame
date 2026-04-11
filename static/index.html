@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏮 Lanterns</title>
+    <link rel="stylesheet" href="/static/css/lanterns.css">
+</head>
+<body>
+    <!-- ===== Lobby Screen ===== -->
+    <div id="lobby-screen" class="screen active">
+        <div class="lobby-container">
+            <h1>🏮 Lanterns</h1>
+            <p class="subtitle">The Harvest Festival</p>
+
+            <div class="name-input">
+                <label for="player-name">Your Name</label>
+                <input type="text" id="player-name" placeholder="Enter your name" maxlength="20" autocomplete="off">
+            </div>
+
+            <div class="lobby-actions">
+                <div class="vs-ai-section">
+                    <h3 style="margin-bottom: 8px; font-size: 0.95rem; color: var(--text-secondary);">Practice vs AI</h3>
+                    <div class="difficulty-selector">
+                        <button class="diff-btn selected" data-diff="easy" id="diff-easy">🟢 Easy</button>
+                        <button class="diff-btn" data-diff="medium" id="diff-medium">🟡 Medium</button>
+                        <button class="diff-btn" data-diff="hard" id="diff-hard">🔴 Hard</button>
+                    </div>
+                    <div class="ai-count-row">
+                        <label style="font-size: 0.8rem; color: var(--text-secondary);">Opponents:</label>
+                        <select id="ai-count">
+                            <option value="1" selected>1 AI</option>
+                            <option value="2">2 AI</option>
+                            <option value="3">3 AI</option>
+                        </select>
+                    </div>
+                    <button id="btn-vs-ai" class="btn btn-primary" style="width: 100%;">Play vs AI</button>
+                </div>
+
+                <div style="text-align: center; color: var(--text-secondary); font-size: 0.8rem; margin: 8px 0;">— or play with friends —</div>
+
+                <button id="btn-create" class="btn btn-secondary">Create Game Room</button>
+                <div class="join-row">
+                    <input type="text" id="join-code" placeholder="Game code" maxlength="8" autocomplete="off">
+                    <button id="btn-join" class="btn btn-secondary">Join</button>
+                </div>
+            </div>
+
+            <button id="btn-how-to-play" class="btn btn-secondary" style="width: 100%; margin-top: 8px;">📖 How to Play</button>
+
+            <div id="lobby-games" class="game-list" style="display:none">
+                <h3>Open Games</h3>
+                <div id="games-list-inner"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Waiting Room ===== -->
+    <div id="waiting-screen" class="screen">
+        <div class="waiting-container">
+            <h2>🏮 Game <span id="wait-game-id"></span></h2>
+            <p>Share this code with friends to join!</p>
+            <div class="game-code" id="wait-code-display"></div>
+            <div id="wait-players"></div>
+            <button id="btn-start" class="btn btn-primary" style="display:none">Start Game</button>
+            <p id="wait-status" class="status-text">Waiting for players...</p>
+        </div>
+    </div>
+
+    <!-- ===== Game Screen ===== -->
+    <div id="game-screen" class="screen">
+        <!-- Coach Bar (contextual help) -->
+        <div id="coach-bar"></div>
+
+        <!-- Top Bar: VP + Supply -->
+        <div id="top-bar">
+            <div id="turn-indicator"></div>
+            <button id="btn-help-ingame" class="btn-help" title="How to Play">?</button>
+            <div id="supply-display"></div>
+            <div id="dedication-stacks"></div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div id="game-area">
+            <!-- Opponents (top) -->
+            <div id="opponents-bar"></div>
+
+            <!-- Board -->
+            <div id="board-container">
+                <svg id="board-svg" viewBox="-400 -400 800 800">
+                    <defs>
+                        <filter id="glow">
+                            <feGaussianBlur stdDeviation="3" result="blur"/>
+                            <feMerge>
+                                <feMergeNode in="blur"/>
+                                <feMergeNode in="SourceGraphic"/>
+                            </feMerge>
+                        </filter>
+                    </defs>
+                    <g id="board-tiles"></g>
+                    <g id="board-valid-spots"></g>
+                </svg>
+            </div>
+
+            <!-- Player Panel (bottom) -->
+            <div id="player-panel">
+                <div id="my-cards"></div>
+                <div id="my-tiles"></div>
+                <div id="action-buttons"></div>
+            </div>
+        </div>
+
+        <!-- Game Log -->
+        <div id="game-log">
+            <div id="log-entries"></div>
+        </div>
+    </div>
+
+    <!-- ===== Game Over Overlay ===== -->
+    <div id="game-over-overlay" class="overlay" style="display:none">
+        <div class="overlay-content">
+            <h2>🏮 Game Over!</h2>
+            <div id="final-scores"></div>
+            <div style="display: flex; gap: 8px; justify-content: center;">
+                <button id="btn-play-again" class="btn btn-primary">Play Again</button>
+                <button id="btn-new-game" class="btn btn-secondary">Change Settings</button>
+            </div>
+            <button id="btn-gameover-help" class="btn btn-secondary" style="width: 100%; margin-top: 8px; font-size: 0.8rem;">📖 Review How to Play</button>
+        </div>
+    </div>
+
+    <!-- ===== How to Play Modal ===== -->
+    <div id="how-to-play-modal" class="overlay" style="display:none">
+        <div class="overlay-content tutorial-modal">
+            <button id="btn-close-tutorial" class="btn-close-modal">✕</button>
+            <h2>🏮 How to Play Lanterns</h2>
+
+            <div class="tutorial-sections">
+                <div class="tut-section">
+                    <h3>🎯 Goal</h3>
+                    <p>Score the most <strong>Victory Points (VP)</strong> by collecting and trading in sets of lantern cards.</p>
+                </div>
+
+                <div class="tut-section">
+                    <h3>🧩 The Board</h3>
+                    <p>The board is a lake. Each tile has <strong>4 colored sides</strong>. You place tiles next to each other to grow the lake.</p>
+                    <div class="tut-visual">
+                        <div class="tut-tile-demo">
+                            <div class="tut-quad" style="background: var(--lantern-red)">N</div>
+                            <div class="tut-quad" style="background: var(--lantern-green)">E</div>
+                            <div class="tut-quad" style="background: var(--lantern-blue)">S</div>
+                            <div class="tut-quad" style="background: var(--lantern-orange)">W</div>
+                        </div>
+                        <span class="tut-arrow">← Each tile has 4 colors</span>
+                    </div>
+                </div>
+
+                <div class="tut-section tut-key">
+                    <h3>✨ The Key Mechanic</h3>
+                    <p>When <em>anyone</em> places a tile, <strong>ALL players</strong> get a lantern card — the color on the side <strong>facing them</strong>.</p>
+                    <p class="tut-highlight">You're always getting cards, even on opponents' turns!</p>
+                </div>
+
+                <div class="tut-section">
+                    <h3>🔄 Your Turn (3 phases)</h3>
+                    <div class="tut-phases">
+                        <div class="tut-phase">
+                            <span class="tut-phase-num">1</span>
+                            <div>
+                                <strong>Exchange</strong> <span class="tut-opt">(optional)</span>
+                                <p>Spend 2 favor tokens to swap one lantern card for a different color from the supply.</p>
+                            </div>
+                        </div>
+                        <div class="tut-phase">
+                            <span class="tut-phase-num">2</span>
+                            <div>
+                                <strong>Dedicate</strong> <span class="tut-opt">(optional)</span>
+                                <p>Trade in a set of lantern cards to earn VP tokens:</p>
+                                <div class="tut-ded-types">
+                                    <div class="tut-ded"><span class="tut-ded-vp">10</span> 7 unique colors (1 of each)</div>
+                                    <div class="tut-ded"><span class="tut-ded-vp">9</span> 3 pairs (2 each of 3 colors)</div>
+                                    <div class="tut-ded"><span class="tut-ded-vp">7</span> 4 of a kind (4 of same color)</div>
+                                </div>
+                                <p class="tut-warn">⚡ VP tokens <strong>decrease in value</strong> — first to score gets the most points!</p>
+                            </div>
+                        </div>
+                        <div class="tut-phase">
+                            <span class="tut-phase-num">3</span>
+                            <div>
+                                <strong>Place a Tile</strong> <span class="tut-req">(required)</span>
+                                <p>Place one tile from your hand onto the board next to an existing tile.</p>
+                                <p>🎁 <strong>Matching bonus:</strong> If your tile's edge matches the adjacent tile's color, you get an extra card of that color!</p>
+                                <p>⭐ <strong>Platform tiles</strong> (gold dot) earn favor tokens when placed with a color match.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tut-section">
+                    <h3>🎮 Controls</h3>
+                    <div class="tut-controls">
+                        <p><strong>Select tile:</strong> Click a tile in your hand (bottom of screen)</p>
+                        <p><strong>Rotate tile:</strong> Click the selected tile again to rotate 90°</p>
+                        <p><strong>Place tile:</strong> Click a glowing dashed square on the board</p>
+                        <p><strong>Select cards for dedication:</strong> Click your lantern cards (colored rectangles)</p>
+                        <p><strong>Pan board:</strong> Click and drag the board</p>
+                        <p><strong>Zoom:</strong> Mouse wheel / scroll</p>
+                    </div>
+                </div>
+
+                <div class="tut-section">
+                    <h3>💡 Strategy Tips</h3>
+                    <div class="tut-tips">
+                        <p>🏃 <strong>Dedicate early</strong> — VP tokens are worth more at the start</p>
+                        <p>🎯 <strong>Match edges</strong> — bonus cards are huge. Rotate tiles to line up colors</p>
+                        <p>👀 <strong>Watch opponents</strong> — you can see their cards. Don't give them what they need!</p>
+                        <p>🌈 <strong>Go for 7 unique</strong> — it's worth the most VP (10 points first time)</p>
+                        <p>🔴 <strong>Exhaust the supply</strong> — if a color runs out, anyone who would get it gets nothing</p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-close-tutorial-bottom" class="btn btn-primary" style="width: 100%; margin-top: 16px;">Got it — Let's Play!</button>
+        </div>
+    </div>
+
+    <script src="/static/js/ws.js"></script>
+    <script src="/static/js/board.js"></script>
+    <script src="/static/js/hand.js"></script>
+    <script src="/static/js/hud.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
