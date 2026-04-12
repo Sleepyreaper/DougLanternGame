@@ -7,6 +7,7 @@ class HandRenderer {
         this.selectedTileRotation = 0;
         this.selectedCards = []; // For dedications — may contain same color multiple times
         this.onTileSelect = null; // callback(tileId, rotation)
+        this.onCardSelectionChange = null; // callback() — called when card selection changes
     }
 
     renderMyCards(cardsEl, cards, favorTokens) {
@@ -126,6 +127,9 @@ class HandRenderer {
 
         // Re-render to update display
         this.renderMyCards(cardsEl, cards, favorTokens);
+
+        // Notify parent to update action buttons
+        if (this.onCardSelectionChange) this.onCardSelectionChange();
     }
 
     clearSelection() {

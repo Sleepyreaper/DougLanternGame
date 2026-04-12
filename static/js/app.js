@@ -357,6 +357,24 @@
         renderGame(); // Re-render to update valid spots visibility
     };
 
+    // ===== Handle card selection changes =====
+    hand.onCardSelectionChange = () => {
+        // Re-render action buttons with updated selection
+        if (gameState && myId) {
+            const gs = gameState;
+            const isMyTurn = gs.current_player === myId;
+            const myPlayer = gs.players.find(p => p.id === myId);
+            hud.renderActionButtons(
+                document.getElementById('action-buttons'),
+                gs.turn_phase,
+                isMyTurn,
+                myPlayer?.hand || {},
+                hand.getSelectedCards()
+            );
+            wireActionButtons();
+        }
+    };
+
     // ===== Tutorial Modal =====
     function showTutorial() {
         document.getElementById('how-to-play-modal').style.display = 'flex';
