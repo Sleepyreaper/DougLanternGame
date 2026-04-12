@@ -153,6 +153,77 @@
         setTimeout(() => toast.remove(), 3000);
     }
 
+    function _showColorPicker(excludeColor, onSelect) {
+        // Remove any existing picker
+        document.querySelectorAll('.color-picker-overlay').forEach(el => el.remove());
+
+        const colors = ['red', 'orange', 'green', 'blue', 'purple', 'white', 'black'];
+        const supply = gameState ? gameState.card_supply : {};
+
+        const overlay = document.createElement('div');
+        overlay.className = 'color-picker-overlay';
+        overlay.style.cssText = `
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6); z-index: 9998;
+            display: flex; align-items: center; justify-content: center;
+        `;
+
+        const panel = document.createElement('div');
+        panel.style.cssText = `
+            background: var(--bg-panel, #1a2035); border: 1px solid var(--border, #2a2f45);
+            border-radius: 12px; padding: 20px; text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+        `;
+
+        const title = document.createElement('div');
+        title.style.cssText = 'color: #e8e6e3; font-size: 1rem; margin-bottom: 12px; font-weight: 600;';
+        title.textContent = `Giving up ${excludeColor} — pick the color you want:`;
+        panel.appendChild(title);
+
+        const grid = document.createElement('div');
+        grid.style.cssText = 'display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;';
+
+        for (const color of colors) {
+            if (color === excludeColor) continue;
+            const count = supply[color] || 0;
+
+            const btn = document.createElement('button');
+            btn.className = `card-pip bg-${color}`;
+            btn.style.cssText = `
+                width: 60px; height: 72px; border-radius: 8px; cursor: pointer;
+                font-size: 0.9rem; font-weight: 700; color: #fff;
+                border: 2px solid rgba(255,255,255,0.3);
+                text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                ${count === 0 ? 'opacity: 0.3; cursor: not-allowed;' : ''}
+            `;
+            btn.innerHTML = `${color}<br><span style="font-size:0.7rem">(${count})</span>`;
+
+            if (count > 0) {
+                btn.addEventListener('click', () => {
+                    overlay.remove();
+                    onSelect(color);
+                });
+            }
+
+            grid.appendChild(btn);
+        }
+        panel.appendChild(grid);
+
+        const cancel = document.createElement('button');
+        cancel.textContent = 'Cancel';
+        cancel.style.cssText = `
+            margin-top: 12px; padding: 6px 20px; background: transparent;
+            border: 1px solid #555; color: #aaa; border-radius: 6px; cursor: pointer;
+        `;
+        cancel.onclick = () => overlay.remove();
+        panel.appendChild(cancel);
+
+        overlay.appendChild(panel);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        document.body.appendChild(overlay);
+    }
+
     // ===== Render Game =====
     function renderGame() {
         if (!gameState) return;
@@ -220,16 +291,16 @@
         if (doExch) doExch.onclick = () => {
             const selected = hand.getSelectedCards();
             if (selected.length !== 1) {
-                hud.addLogEntry(document.getElementById('log-entries'), 'Select exactly 1 card to give up');
+                _showToast('Select exactly 1 card to give up, then click Exchange', 'error');
                 return;
             }
             const give = selected[0];
-            // Prompt for which color to take (simple prompt for now)
-            const take = prompt('Which color do you want? (red/orange/green/blue/purple/white/black)');
-            if (take) {
-                ws.exchange(give, take.toLowerCase().trim());
+
+            // Show color picker overlay instead of prompt()
+            _showColorPicker(give, (take) => {
+                ws.exchange(give, take);
                 hand.clearSelection();
-            }
+            });
         };
 
         const skipDed = document.getElementById('btn-skip-dedicate');
