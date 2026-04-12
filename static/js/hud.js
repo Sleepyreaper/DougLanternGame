@@ -93,7 +93,7 @@ class HUD {
         if (turnPhase === 'exchange') {
             const skipBtn = document.createElement('button');
             skipBtn.className = 'btn-action';
-            skipBtn.textContent = 'Skip Exchange';
+            skipBtn.textContent = 'Skip Exchange →';
             skipBtn.id = 'btn-skip-exchange';
             el.appendChild(skipBtn);
 
@@ -106,14 +106,13 @@ class HUD {
             }
         }
 
-        if (turnPhase === 'dedicate' || turnPhase === 'exchange') {
+        if (turnPhase === 'dedicate') {
             const skipBtn = document.createElement('button');
             skipBtn.className = 'btn-action';
-            skipBtn.textContent = 'Skip Dedicate';
+            skipBtn.textContent = 'Skip Dedicate →';
             skipBtn.id = 'btn-skip-dedicate';
             el.appendChild(skipBtn);
 
-            // Dedication buttons based on selected cards
             const dedBtn = document.createElement('button');
             dedBtn.className = 'btn-action primary';
             dedBtn.textContent = 'Dedicate Selected';
@@ -130,11 +129,13 @@ class HUD {
         }
 
         if (turnPhase === 'final') {
-            const skipBtn = document.createElement('button');
-            skipBtn.className = 'btn-action';
-            skipBtn.textContent = 'End Turn';
-            skipBtn.id = 'btn-skip-dedicate';
-            el.appendChild(skipBtn);
+            if (myHand.favor_tokens >= 2) {
+                const exchBtn = document.createElement('button');
+                exchBtn.className = 'btn-action';
+                exchBtn.textContent = 'Exchange (2 favors)';
+                exchBtn.id = 'btn-do-exchange';
+                el.appendChild(exchBtn);
+            }
 
             const dedBtn = document.createElement('button');
             dedBtn.className = 'btn-action primary';
@@ -142,6 +143,12 @@ class HUD {
             dedBtn.id = 'btn-do-dedicate';
             dedBtn.disabled = selectedCards.length === 0;
             el.appendChild(dedBtn);
+
+            const skipBtn = document.createElement('button');
+            skipBtn.className = 'btn-action';
+            skipBtn.textContent = 'End Turn';
+            skipBtn.id = 'btn-skip-dedicate';
+            el.appendChild(skipBtn);
         }
     }
 

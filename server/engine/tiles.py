@@ -99,73 +99,68 @@ def _make_tile(id: int, n: Color, e: Color, s: Color, w: Color, platform: bool =
 
 C = Color  # shorthand
 
-# Starting tile (special — always placed first, has the boat)
-STARTING_TILE = _make_tile(0, C.RED, C.GREEN, C.BLUE, C.ORANGE, platform=False)
+# Starting tile (special — always placed first, has a boat in the center)
+# Red (south) faces the first player.
+STARTING_TILE = _make_tile(0, C.BLACK, C.BLUE, C.RED, C.WHITE, platform=False)
 
-# 36 lake tiles — designed for balanced color distribution
-# Each color should appear ~20-21 times across all 144 tile sides (36 tiles × 4 sides)
+# 36 lake tiles — canonical definitions from the physical game.
+# DO NOT MODIFY tile colors or tower assignments.
 LAKE_TILES: list[TileDef] = [
-    # Tiles 1-6: All four unique colors (no repeats on tile)
-    _make_tile(1,  C.RED,    C.BLUE,   C.GREEN,  C.ORANGE),
-    _make_tile(2,  C.RED,    C.PURPLE, C.GREEN,  C.WHITE),
-    _make_tile(3,  C.RED,    C.BLACK,  C.BLUE,   C.WHITE),
-    _make_tile(4,  C.ORANGE, C.PURPLE, C.BLACK,  C.GREEN),
-    _make_tile(5,  C.ORANGE, C.WHITE,  C.PURPLE, C.BLUE),
-    _make_tile(6,  C.BLACK,  C.GREEN,  C.WHITE,  C.PURPLE),
+    # --- Tower tiles (11) ---
+    # Orange towers (2)
+    _make_tile(1,  C.RED,    C.BLACK,  C.RED,    C.ORANGE, platform=True),   # Orange Tower 1
+    _make_tile(2,  C.GREEN,  C.WHITE,  C.GREEN,  C.ORANGE, platform=True),   # Orange Tower 2
+    # Skeleton towers (3)
+    _make_tile(3,  C.WHITE,  C.BLACK,  C.WHITE,  C.BLACK,  platform=True),   # Skeleton Tower 1
+    _make_tile(4,  C.WHITE,  C.ORANGE, C.PURPLE, C.WHITE,  platform=True),   # Skeleton Tower 2
+    _make_tile(5,  C.PURPLE, C.RED,    C.BLACK,  C.BLACK,  platform=True),   # Skeleton Tower 3
+    # Dragon towers (3)
+    _make_tile(6,  C.PURPLE, C.GREEN,  C.PURPLE, C.BLUE,   platform=True),   # Dragon Tower 1
+    _make_tile(7,  C.GREEN,  C.PURPLE, C.PURPLE, C.RED,    platform=True),   # Dragon Tower 2
+    _make_tile(8,  C.GREEN,  C.RED,    C.RED,    C.GREEN,  platform=True),   # Dragon Tower 3
+    # Warp towers (3)
+    _make_tile(9,  C.WHITE,  C.BLUE,   C.BLACK,  C.BLUE,   platform=True),   # Warp Tower 1
+    _make_tile(10, C.ORANGE, C.BLUE,   C.WHITE,  C.ORANGE, platform=True),   # Warp Tower 2
+    _make_tile(11, C.ORANGE, C.BLUE,   C.ORANGE, C.BLUE,   platform=True),   # Warp Tower 3
 
-    # Tiles 7-12: Platform tiles (have bonus center icon)
-    _make_tile(7,  C.RED,    C.ORANGE, C.BLUE,   C.PURPLE, platform=True),
-    _make_tile(8,  C.GREEN,  C.WHITE,  C.RED,    C.BLACK,  platform=True),
-    _make_tile(9,  C.BLUE,   C.ORANGE, C.BLACK,  C.WHITE,  platform=True),
-    _make_tile(10, C.PURPLE, C.RED,    C.ORANGE, C.GREEN,  platform=True),
-    _make_tile(11, C.WHITE,  C.BLACK,  C.GREEN,  C.BLUE,   platform=True),
-    _make_tile(12, C.BLACK,  C.PURPLE, C.WHITE,  C.RED,    platform=True),
-
-    # Tiles 13-18: Two colors repeated
-    _make_tile(13, C.RED,    C.RED,    C.BLUE,   C.GREEN),
-    _make_tile(14, C.BLUE,   C.BLUE,   C.ORANGE, C.WHITE),
-    _make_tile(15, C.GREEN,  C.GREEN,  C.PURPLE, C.RED),
-    _make_tile(16, C.ORANGE, C.ORANGE, C.BLACK,  C.BLUE),
-    _make_tile(17, C.PURPLE, C.PURPLE, C.WHITE,  C.BLACK),
-    _make_tile(18, C.WHITE,  C.WHITE,  C.RED,    C.ORANGE),
-
-    # Tiles 19-24: Different two-repeat patterns
-    _make_tile(19, C.BLACK,  C.RED,    C.BLACK,  C.GREEN),
-    _make_tile(20, C.RED,    C.ORANGE, C.RED,    C.PURPLE),
-    _make_tile(21, C.BLUE,   C.GREEN,  C.BLUE,   C.WHITE),
-    _make_tile(22, C.ORANGE, C.PURPLE, C.ORANGE, C.BLACK),
-    _make_tile(23, C.GREEN,  C.BLACK,  C.GREEN,  C.WHITE,  platform=True),
-    _make_tile(24, C.PURPLE, C.BLUE,   C.PURPLE, C.RED,    platform=True),
-
-    # Tiles 25-30: Various mixes
-    _make_tile(25, C.WHITE,  C.ORANGE, C.BLACK,  C.RED),
-    _make_tile(26, C.BLACK,  C.WHITE,  C.ORANGE, C.BLUE),
-    _make_tile(27, C.RED,    C.GREEN,  C.PURPLE, C.BLACK),
-    _make_tile(28, C.BLUE,   C.RED,    C.WHITE,  C.ORANGE, platform=True),
-    _make_tile(29, C.GREEN,  C.PURPLE, C.RED,    C.BLUE),
-    _make_tile(30, C.ORANGE, C.BLACK,  C.GREEN,  C.PURPLE),
-
-    # Tiles 31-36: Final set
-    _make_tile(31, C.PURPLE, C.ORANGE, C.BLUE,   C.WHITE),
-    _make_tile(32, C.WHITE,  C.BLUE,   C.BLACK,  C.GREEN),
-    _make_tile(33, C.BLACK,  C.RED,    C.ORANGE, C.PURPLE, platform=True),
-    _make_tile(34, C.GREEN,  C.WHITE,  C.PURPLE, C.ORANGE),
-    _make_tile(35, C.BLUE,   C.BLACK,  C.RED,    C.WHITE),
-    _make_tile(36, C.ORANGE, C.GREEN,  C.BLACK,  C.BLUE,   platform=True),
+    # --- Non-tower tiles (24) ---
+    _make_tile(12, C.BLUE,   C.RED,    C.WHITE,  C.BLACK),
+    _make_tile(13, C.BLUE,   C.GREEN,  C.BLUE,   C.ORANGE),
+    _make_tile(14, C.RED,    C.GREEN,  C.WHITE,  C.ORANGE),
+    _make_tile(15, C.ORANGE, C.ORANGE, C.PURPLE, C.ORANGE),
+    _make_tile(16, C.RED,    C.BLUE,   C.WHITE,  C.ORANGE),
+    _make_tile(17, C.BLACK,  C.GREEN,  C.BLUE,   C.RED),
+    _make_tile(18, C.BLUE,   C.BLACK,  C.ORANGE, C.GREEN),
+    _make_tile(19, C.WHITE,  C.GREEN,  C.PURPLE, C.BLUE),
+    _make_tile(20, C.PURPLE, C.GREEN,  C.WHITE,  C.BLUE),
+    _make_tile(21, C.ORANGE, C.PURPLE, C.WHITE,  C.RED),
+    _make_tile(22, C.GREEN,  C.RED,    C.GREEN,  C.GREEN),
+    _make_tile(23, C.ORANGE, C.BLACK,  C.WHITE,  C.BLACK),
+    _make_tile(24, C.WHITE,  C.GREEN,  C.BLUE,   C.BLACK),
+    _make_tile(25, C.PURPLE, C.WHITE,  C.RED,    C.BLUE),
+    _make_tile(26, C.ORANGE, C.BLACK,  C.PURPLE, C.RED),
+    _make_tile(27, C.PURPLE, C.PURPLE, C.PURPLE, C.BLACK),
+    _make_tile(28, C.PURPLE, C.BLACK,  C.BLUE,   C.BLUE),
+    _make_tile(29, C.RED,    C.BLACK,  C.GREEN,  C.PURPLE),
+    _make_tile(30, C.BLUE,   C.PURPLE, C.BLACK,  C.ORANGE),
+    _make_tile(31, C.BLACK,  C.ORANGE, C.RED,    C.WHITE),
+    _make_tile(32, C.PURPLE, C.BLUE,   C.GREEN,  C.RED),
+    _make_tile(33, C.BLACK,  C.RED,    C.RED,    C.GREEN),
+    _make_tile(34, C.GREEN,  C.WHITE,  C.WHITE,  C.RED),
+    _make_tile(35, C.ORANGE, C.PURPLE, C.BLACK,  C.WHITE),
 ]
 
 
 def create_draw_pile(num_players: int, seed: int | None = None) -> list[TileDef]:
     """
-    Create a shuffled draw pile appropriate for the player count.
+    Create a shuffled set of tiles appropriate for the player count.
 
-    Physical game rules:
-    - 2 players: 16 tiles used (20 removed)
-    - 3 players: 18 tiles used (18 removed)
-    - 4 players: 20 tiles used (16 removed)
+    Physical game rules — total tiles used (dealt to hands + draw pile):
+    - 2 players: 16 tiles (3 each = 6 in hands, 10 in draw pile)
+    - 3 players: 18 tiles (3 each = 9 in hands, 9 in draw pile)
+    - 4 players: 20 tiles (3 each = 12 in hands, 8 in draw pile)
 
-    Each player gets 3 tiles for their starting hand.
-    Remaining tiles after dealing form the draw pile.
+    Remaining tiles from the full 35 are removed from the game.
     """
     tiles_per_player_count = {2: 16, 3: 18, 4: 20}
     num_tiles = tiles_per_player_count.get(num_players, 20)

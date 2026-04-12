@@ -68,28 +68,31 @@ class CardSupply:
 # Dedication Tokens (Victory Point scoring tiles)
 # ---------------------------------------------------------------------------
 
-# Three types of dedications with descending VP values
-# Values are from the physical game rules
+# Three types of dedications with descending VP values.
+# Full stacks (4 players), then remove dot-marked tokens for fewer players.
+# Pattern: top, -1(4•), same, -1(3•), same, -1(3•), same, -1, -1
+# 3 players: remove 4-dot token → 8 per stack
+# 2 players: remove 4-dot + both 3-dot tokens → 6 per stack
 
 # "Four of a Kind" — 4 cards of same color
 FOUR_OF_A_KIND_VALUES = {
-    4: [7, 6, 6, 5, 5, 5],     # 4 players
-    3: [7, 6, 6, 5, 5],         # 3 players
-    2: [7, 6, 5, 5],            # 2 players
+    4: [8, 7, 7, 6, 6, 5, 5, 4, 3],     # 4 players — all 9 tokens
+    3: [8, 7, 6, 6, 5, 5, 4, 3],         # 3 players — remove 4-dot (first 7)
+    2: [8, 7, 6, 5, 4, 3],               # 2 players — remove 4-dot + both 3-dot
 }
 
 # "Three Pairs" — 3 pairs of different colors (6 cards)
 THREE_PAIRS_VALUES = {
-    4: [9, 8, 8, 7, 7],         # 4 players
-    3: [9, 8, 8, 7],            # 3 players
-    2: [9, 8, 7],               # 2 players
+    4: [9, 8, 8, 7, 7, 6, 6, 5, 4],     # 4 players — all 9 tokens
+    3: [9, 8, 7, 7, 6, 6, 5, 4],         # 3 players — remove 4-dot (first 8)
+    2: [9, 8, 7, 6, 5, 4],               # 2 players — remove 4-dot + both 3-dot
 }
 
 # "Seven Unique" — 1 of each of the 7 colors
 SEVEN_UNIQUE_VALUES = {
-    4: [10, 9, 9, 8],           # 4 players
-    3: [10, 9, 9],              # 3 players
-    2: [10, 9],                 # 2 players
+    4: [10, 9, 9, 8, 8, 7, 7, 6, 5],    # 4 players — all 9 tokens
+    3: [10, 9, 8, 8, 7, 7, 6, 5],        # 3 players — remove 4-dot (first 9)
+    2: [10, 9, 8, 7, 6, 5],              # 2 players — remove 4-dot + both 3-dot
 }
 
 # Generic dedication tokens — worth 4 each, available when a stack is empty

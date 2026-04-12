@@ -62,7 +62,7 @@ class AIPlayer:
                 gs.skip_exchange(pid)
 
         # Phase: Dedicate (optional, but forced if >12 cards)
-        if gs.turn_phase in (TurnPhase.DEDICATE, TurnPhase.EXCHANGE):
+        if gs.turn_phase == TurnPhase.DEDICATE:
             ded_action = self._decide_dedication(gs, player)
             if ded_action:
                 result = gs.dedicate(pid, ded_action["type"], ded_action["colors"])

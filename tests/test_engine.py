@@ -21,17 +21,17 @@ C = Color
 class TestTiles:
     def test_starting_tile_colors(self):
         t = STARTING_TILE
-        assert t.north == C.RED
-        assert t.east == C.GREEN
-        assert t.south == C.BLUE
-        assert t.west == C.ORANGE
+        assert t.north == C.BLACK
+        assert t.east == C.BLUE
+        assert t.south == C.RED
+        assert t.west == C.WHITE
 
     def test_lake_tile_count(self):
-        assert len(LAKE_TILES) == 36
+        assert len(LAKE_TILES) == 35
 
     def test_tile_ids_unique(self):
         ids = [t.id for t in LAKE_TILES]
-        assert len(set(ids)) == 36
+        assert len(set(ids)) == 35
 
     def test_placed_tile_no_rotation(self):
         tile = TileDef(id=99, north=C.RED, east=C.GREEN, south=C.BLUE, west=C.ORANGE)
@@ -121,9 +121,9 @@ class TestCardSupply:
 class TestDedicationStacks:
     def test_create_4_players(self):
         stacks = DedicationStacks.create(4)
-        assert stacks.four_of_a_kind == [7, 6, 6, 5, 5, 5]
-        assert stacks.three_pairs == [9, 8, 8, 7, 7]
-        assert stacks.seven_unique == [10, 9, 9, 8]
+        assert stacks.four_of_a_kind == [8, 7, 7, 6, 6, 5, 5, 4, 3]
+        assert stacks.three_pairs == [9, 8, 8, 7, 7, 6, 6, 5, 4]
+        assert stacks.seven_unique == [10, 9, 9, 8, 8, 7, 7, 6, 5]
 
     def test_take_diminishing(self):
         stacks = DedicationStacks.create(4)
@@ -131,6 +131,11 @@ class TestDedicationStacks:
         assert stacks.take(DedicationType.SEVEN_UNIQUE) == 9
         assert stacks.take(DedicationType.SEVEN_UNIQUE) == 9
         assert stacks.take(DedicationType.SEVEN_UNIQUE) == 8
+        assert stacks.take(DedicationType.SEVEN_UNIQUE) == 8
+        assert stacks.take(DedicationType.SEVEN_UNIQUE) == 7
+        assert stacks.take(DedicationType.SEVEN_UNIQUE) == 7
+        assert stacks.take(DedicationType.SEVEN_UNIQUE) == 6
+        assert stacks.take(DedicationType.SEVEN_UNIQUE) == 5
         # Stack empty, should get generic
         assert stacks.take(DedicationType.SEVEN_UNIQUE) == 4
 
@@ -419,8 +424,9 @@ class TestGameState:
                     colors = _build_dedication_colors(cp.hand, dt)
                     if colors:
                         game.dedicate(cp.id, dt, colors)
-                # End turn in final phase
-                game._end_turn()
+                # End turn in final phase via skip_dedicate
+                if game.phase == GamePhase.PLAYING:
+                    game.skip_dedicate(cp.id)
 
         assert game.phase == GamePhase.GAME_OVER or turns >= max_turns
         if game.phase == GamePhase.GAME_OVER:

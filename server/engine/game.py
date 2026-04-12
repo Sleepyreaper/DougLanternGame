@@ -97,6 +97,10 @@ class GameState:
     # Track if current player has done optional actions this turn
     exchanged_this_turn: bool = False
     dedicated_this_turn: bool = False
+    # Track final round — which players have had their final turn
+    final_round_started: bool = False
+    final_round_first_player_idx: int = -1  # who starts the final round
+    favor_token_pool: int = 20  # shared pool of favor tokens
 
     @property
     def current_player(self) -> Player:
@@ -210,14 +214,19 @@ class GameState:
         if not player.hand.spend_favors(2):
             return {"error": "Not enough favor tokens (need 2)"}
 
+        # Return spent favors to pool
+        self.favor_token_pool += 2
+
         if not player.hand.remove_card(give_color):
             player.hand.add_favor(2)  # Refund
+            self.favor_token_pool -= 2  # Refund pool too
             return {"error": f"You don't have a {give_color.value} card to give"}
 
         if not self.card_supply.take(take_color):
             # Refund everything
             player.hand.add_card(give_color)
             player.hand.add_favor(2)
+            self.favor_token_pool -= 2  # Refund pool too
             return {"error": f"No {take_color.value} cards in supply"}
 
         # Return the given card to supply
@@ -237,8 +246,7 @@ class GameState:
         Phase 2: Dedicate — turn in a set of lantern cards for VP.
         Returns {"ok": True, "vp": N} or {"error": "reason"}.
         """
-        err = self._check_turn(player_id, [TurnPhase.EXCHANGE, TurnPhase.DEDICATE,
-                                            TurnPhase.FINAL_ACTIONS])
+        err = self._check_turn(player_id, [TurnPhase.DEDICATE, TurnPhase.FINAL_ACTIONS])
         if err:
             return err
 
@@ -291,8 +299,7 @@ class GameState:
 
     def skip_dedicate(self, player_id: str) -> dict:
         """Skip the dedicate phase."""
-        err = self._check_turn(player_id, [TurnPhase.DEDICATE, TurnPhase.EXCHANGE,
-                                            TurnPhase.FINAL_ACTIONS])
+        err = self._check_turn(player_id, [TurnPhase.DEDICATE, TurnPhase.FINAL_ACTIONS])
         if err:
             return err
 
@@ -313,8 +320,7 @@ class GameState:
         This triggers card distribution to ALL players.
         Returns {"ok": True, "cards_given": {...}} or {"error": "reason"}.
         """
-        err = self._check_turn(player_id, [TurnPhase.PLACE_TILE,
-                                            TurnPhase.EXCHANGE, TurnPhase.DEDICATE])
+        err = self._check_turn(player_id, [TurnPhase.PLACE_TILE])
         if err:
             return err
 
@@ -446,7 +452,7 @@ class GameState:
         """
         For each matching edge, if ANY of the matching tiles (placed or adjacent)
         have a platform, the active player receives 1 favor token per platform
-        on the matching tiles.
+        on the matching tiles. Limited by the shared favor token pool (20 total).
         """
         favor = 0
 
@@ -468,7 +474,10 @@ class GameState:
             if adj_tile.tile_def.platform:
                 favor += 1
 
+        # Cap by available pool
+        favor = min(favor, self.favor_token_pool)
         if favor > 0:
+            self.favor_token_pool -= favor
             active_player.hand.add_favor(favor)
 
         return favor
@@ -483,24 +492,31 @@ class GameState:
         result = extra or {}
         result["ok"] = True
 
-        # Check if game is over
-        if self._check_game_over():
+        # Check if we're entering or continuing the final round
+        all_tiles_placed = all(len(p.tiles) == 0 for p in self.players) and not self.draw_pile
+
+        # Advance to next player
+        next_idx = (self.current_player_idx + 1) % self.num_players
+
+        # Check if final round is complete (all players had their final turn)
+        if self.final_round_started and next_idx == self.final_round_first_player_idx:
+            # Everyone has had their final turn — game over
             self.phase = GamePhase.GAME_OVER
             result["game_over"] = True
             result["final_scores"] = self._final_scores()
             self._log("game_over", {"scores": result["final_scores"]})
             return result
 
-        # Check if we're entering final round (all tiles placed, no draw pile)
-        all_tiles_placed = all(len(p.tiles) == 0 for p in self.players) and not self.draw_pile
-
-        # Advance to next player
-        self.current_player_idx = (self.current_player_idx + 1) % self.num_players
+        self.current_player_idx = next_idx
         self.turn_number += 1
         self.exchanged_this_turn = False
         self.dedicated_this_turn = False
 
         if all_tiles_placed:
+            if not self.final_round_started:
+                # Start the final round — mark who starts it
+                self.final_round_started = True
+                self.final_round_first_player_idx = self.current_player_idx
             self.turn_phase = TurnPhase.FINAL_ACTIONS
         else:
             self.turn_phase = TurnPhase.EXCHANGE
@@ -508,19 +524,6 @@ class GameState:
         result["next_player"] = self.current_player.name
         result["turn_phase"] = self.turn_phase.value
         return result
-
-    def _check_game_over(self) -> bool:
-        """Game ends when all players have placed all tiles (hands empty + draw pile empty)."""
-        if self.draw_pile:
-            return False
-        if any(len(p.tiles) > 0 for p in self.players):
-            return False
-        # In final actions phase, game ends after everyone gets a final turn
-        if self.turn_phase == TurnPhase.FINAL_ACTIONS:
-            # Game over when we've gone around once in final phase
-            # (current player is back to the first player after final round)
-            return True
-        return False
 
     def _final_scores(self) -> list[dict]:
         """Calculate final scores, including tiebreakers."""
