@@ -110,8 +110,20 @@
 
     // ===== Game State Updates =====
     ws.on('game_state', (data) => {
+        const prevState = gameState;
         gameState = data;
         showScreen('game-screen');
+
+        // Detect VP changes for toast feedback
+        if (prevState && myId) {
+            const prevMe = prevState.players.find(p => p.id === myId);
+            const newMe = data.players.find(p => p.id === myId);
+            if (prevMe && newMe && newMe.hand.total_vp > prevMe.hand.total_vp) {
+                const gained = newMe.hand.total_vp - prevMe.hand.total_vp;
+                _showToast(`🏮 Dedication! +${gained} VP (Total: ${newMe.hand.total_vp})`, 'success');
+            }
+        }
+
         renderGame();
     });
 
@@ -121,9 +133,25 @@
 
     ws.on('error', (data) => {
         console.warn('Server error:', data.message);
-        // Show as a brief toast-like notification
+        // Show as a prominent toast notification
         hud.addLogEntry(document.getElementById('log-entries'), `⚠ ${data.message}`);
+        _showToast(data.message, 'error');
     });
+
+    function _showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.textContent = message;
+        toast.style.cssText = `
+            position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+            background: ${type === 'error' ? '#dc3545' : type === 'success' ? '#28a745' : '#f0a030'};
+            color: white; padding: 10px 24px; border-radius: 8px; z-index: 9999;
+            font-size: 0.95rem; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            animation: fadeInOut 3s ease forwards;
+        `;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
 
     // ===== Render Game =====
     function renderGame() {

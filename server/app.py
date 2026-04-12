@@ -292,8 +292,11 @@ async def _handle_game_action(
     result = action_fn(gs)
 
     if result.get("error"):
+        logger.warning(f"Action '{action_name}' failed for {player_id}: {result['error']} (phase={gs.turn_phase.value})")
         await websocket.send_json(error_msg(result["error"]))
         return result
+
+    logger.info(f"Action '{action_name}' succeeded for {player_id}: {result}")
 
     # Check for game over
     if result.get("game_over"):
