@@ -229,6 +229,9 @@ class GameState:
             self.favor_token_pool -= 2  # Refund pool too
             return {"error": f"No {take_color.value} cards in supply"}
 
+        # Add the taken card to player's hand
+        player.hand.add_card(take_color)
+
         # Return the given card to supply
         self.card_supply.return_card(give_color)
 
