@@ -10,8 +10,17 @@ class HandRenderer {
         this.onCardSelectionChange = null; // callback() — called when card selection changes
     }
 
-    renderMyCards(cardsEl, cards, favorTokens) {
+    renderMyCards(cardsEl, cards, favorTokens, totalVp, dedications) {
         cardsEl.innerHTML = '';
+
+        // VP display
+        const vpDisplay = document.createElement('div');
+        vpDisplay.className = 'my-vp-display';
+        vpDisplay.innerHTML = `<span class="my-vp-value">${totalVp || 0}</span> <span class="my-vp-label">VP</span>`;
+        if (dedications && dedications.length > 0) {
+            vpDisplay.title = `Dedications: ${dedications.join(', ')}`;
+        }
+        cardsEl.appendChild(vpDisplay);
 
         const colors = ['red', 'orange', 'green', 'blue', 'purple', 'white', 'black'];
 
@@ -33,7 +42,7 @@ class HandRenderer {
             // Show selection count — e.g. "2/4" if 2 selected out of 4
             pip.textContent = selCount > 0 ? `${selCount}/${count}` : count;
 
-            pip.addEventListener('click', () => this._cycleCardSelection(pip, color, count, cardsEl, cards, favorTokens));
+            pip.addEventListener('click', () => this._cycleCardSelection(pip, color, count, cardsEl, cards, favorTokens, totalVp, dedications));
             stack.appendChild(pip);
 
             const label = document.createElement('div');
@@ -113,7 +122,7 @@ class HandRenderer {
         return result;
     }
 
-    _cycleCardSelection(pip, color, maxCount, cardsEl, cards, favorTokens) {
+    _cycleCardSelection(pip, color, maxCount, cardsEl, cards, favorTokens, totalVp, dedications) {
         // Cycle: 0 → 1 → 2 → ... → maxCount → 0
         const currentSel = this.selectedCards.filter(c => c === color).length;
         const nextSel = (currentSel + 1) > maxCount ? 0 : currentSel + 1;

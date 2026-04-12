@@ -189,7 +189,9 @@
             hand.renderMyCards(
                 document.getElementById('my-cards'),
                 myPlayer.hand.cards,
-                myPlayer.hand.favor_tokens
+                myPlayer.hand.favor_tokens,
+                myPlayer.hand.total_vp,
+                myPlayer.hand.dedications
             );
             hand.renderMyTiles(
                 document.getElementById('my-tiles'),

@@ -574,6 +574,31 @@ input[type="text"]:focus {
     border: 2px solid #b8262f;
 }
 
+/* Player VP Display */
+.my-vp-display {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(240, 160, 48, 0.15);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 6px 12px;
+    margin-right: 8px;
+}
+
+.my-vp-value {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.my-vp-label {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
 /* Game Log */
 #game-log {
     position: fixed;
